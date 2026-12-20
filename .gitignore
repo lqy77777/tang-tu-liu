@@ -1,0 +1,48 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments and local uv cache
+.venv/
+venv/
+env/
+.uv-cache/
+
+# Build and packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+*.whl
+
+# Testing, coverage and analysis
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+*.log
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Keep uv project files under version control
+!pyproject.toml
+!uv.lock
+!uv.toml
+!.python-version
