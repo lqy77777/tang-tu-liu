@@ -1,0 +1,115 @@
+<div id="beam-six">
+  <div class="viz-row">
+    <button type="button" class="btn" id="beam-p" aria-pressed="true">布局甲</button>
+    <button type="button" class="btn" id="beam-q" aria-pressed="false">布局乙</button>
+  </div>
+  <div class="viz-row text-small">
+    <span>┄ 目标声压幅度</span>
+    <span><span class="beam-live">━</span> 当前声压幅度</span>
+  </div>
+  <svg role="img" id="beam-field" aria-label="前方半圆内的相对声压幅度与六只音箱的排列"></svg>
+  <div class="viz-row text-small">
+    <span><span class="beam-live">●</span> 低增益</span>
+    <span><span class="beam-high">■</span> 高增益</span>
+    <span>位置以波长为单位</span>
+  </div>
+  <label class="form-label" for="beam-pos">第 2 只音箱位置　<output id="beam-x" class="tabular-nums">0.25</output> λ</label>
+  <input id="beam-pos" class="form-range" type="range" min="10" max="33" step="1" value="25">
+  <div class="viz-row tabular-nums" aria-live="polite">
+    <span>181 个方向的最大相对强度差</span>
+    <strong id="beam-diff">0.0000</strong>
+    <span id="beam-note"></span>
+  </div>
+</div>
+<style>
+#beam-six {display:grid;gap:8px;min-width:0;--soft:color-mix(in srgb,var(--foreground) 17%,var(--background));--b1:var(--viz-series-1);--b2:var(--viz-series-2)}
+#beam-six #beam-field {display:block;width:100%;font-size:12px;overflow:visible}
+#beam-six .beam-live {color:var(--b1)}
+#beam-six .beam-high {color:var(--b2)}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById("beam-six")
+  const node=id=>root.querySelector("#beam-"+id)
+  const svg=node("field"),slider=node("pos"),p=node("p"),q=node("q")
+  const arrays=[[[0,1],[25,1],[45,2],[70,2],[90,1],[135,2]],[[0,1],[45,2],[65,1],[90,1],[110,2],[135,2]]]
+  let choice=0,x2=25
+  const rad=Math.PI/180
+  const angles=Array.from({length:181},(_,k)=>k-90)
+  function power(arr,deg){
+    const phase=2*Math.PI*Math.sin(deg*rad)/100
+    let x=0,y=0
+    for(const [pos,gain] of arr){x+=gain*Math.cos(pos*phase);y+=gain*Math.sin(pos*phase)}
+    return (x*x+y*y)/81
+  }
+  const target=angles.map(deg=>power(arrays[0],deg))
+  function draw(){
+    const w=svg.getBoundingClientRect().width
+    if(w<100)return
+    const band=Math.min(510,w-42),cx=w/2,r=Math.min(182,(w-88)/2),cy=r+29
+    const yy=cy+48
+    const layout=arrays[choice].map(([x,g],i)=>[i===1?x2:x,g])
+    const values=angles.map(t=>power(layout,t))
+    const err=Math.max(...values.map((v,i)=>Math.abs(v-target[i])))
+    const fg="var(--foreground)",rule="var(--soft)",blue="var(--b1)",orange="var(--b2)"
+    const xy=(angle,len)=>[cx+Math.sin(angle*rad)*len,cy-Math.cos(angle*rad)*len]
+    const path=(d,stroke,sz=1,fill="none",dash="")=>'<path d="'+d+'" stroke="'+stroke+'" stroke-width="'+sz+'" fill="'+fill+'" stroke-dasharray="'+dash+'"/>'
+    const label=(x,y,t)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+fg+'">'+t+'</text>'
+    const arc=lengths=>angles.map((a,i)=>(i===0?"M":"L")+xy(a,lengths(i)).join(",")).join(" ")
+    svg.setAttribute("height",String(yy+43))
+    let s=""
+    for(const frac of [.25,.5,.75,1])s+=path(arc(()=>r*frac),rule)
+    for(let theta=-90;theta<=90;theta+=30){
+      const [tx,ty]=xy(theta,r+19)
+      s+=path("M"+cx+","+cy+"L"+xy(theta,r).join(","),rule)
+      s+=label(tx,ty+4,theta===0?"正前方":theta+"°")
+    }
+    const currentPath=arc(i=>Math.sqrt(values[i])*r)
+    s+=path(currentPath+"Z","none",0,"color-mix(in srgb,var(--b1) 16%,var(--background))")
+    s+=path(currentPath,blue,3)
+    s+=path(arc(i=>Math.sqrt(target[i])*r),fg,1.5,"none","4 4")
+    s+=path("M"+(cx-band/2)+","+yy+"h"+band,rule,2)
+    const scale=Math.min(1,band/330)
+    for(const [i,[x,g]] of layout.entries()){
+      const pos=cx-band/2+x*band/135,rx=7*scale,ry=g===1?11:14,col=g===1?blue:orange
+      s+='<rect x="'+(pos-rx)+'" y="'+(yy-ry)+'" width="'+(2*rx)+'" height="'+(2*ry)+'" rx="'+(g===1?rx:1)+'" fill="'+col+'"/>'
+      s+='<circle cx="'+pos+'" cy="'+(yy+2)+'" r="'+(rx*.62)+'" fill="var(--background)"/>'
+      s+='<circle cx="'+pos+'" cy="'+(yy-6)+'" r="'+(rx*.24)+'" fill="var(--background)"/>'
+      if(i===1)s+=path("M"+(pos-4)+","+(yy-22)+"h8l-4,5Z",fg,1,fg)
+      const below=w>=580||i%2===0
+      s+=label(pos,below?yy+33:yy-27,(x/100).toFixed(2))
+    }
+    svg.innerHTML=s
+    svg.setAttribute("aria-label",layout.map(([x,g])=>(g===1?"低":"高")+"增益 "+(x/100).toFixed(2)).join("，"))
+    p.setAttribute("aria-pressed",String(choice===0))
+    q.setAttribute("aria-pressed",String(choice===1))
+    slider.min=choice===0?"10":"12"
+    slider.max=choice===0?"33":"53"
+    slider.value=String(x2)
+    slider.setAttribute("aria-valuetext",(x2/100).toFixed(2)+" 个波长")
+    node("x").textContent=(x2/100).toFixed(2)
+    node("diff").textContent=err.toFixed(4)
+    node("note").textContent=err<1e-10?"方向图重合":"方向图已改变"
+  }
+  function save(){
+    if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{layout:choice===0?"甲":"乙",position:x2/100},privateContent:{choice,x2}}).catch(()=>{})
+  }
+  function restore(snapshot){
+    const state=snapshot?.privateContent
+    choice=state?.choice===1?1:0
+    x2=Number.isInteger(state?.x2)&&state.x2>=(choice?12:10)&&state.x2<=(choice?53:33)?state.x2:arrays[choice][1][0]
+    draw()
+  }
+  p.onclick=()=>{choice=0;x2=25;draw();save()}
+  q.onclick=()=>{choice=1;x2=45;draw();save()}
+  slider.oninput=()=>{x2=Number(slider.value);draw()}
+  slider.onchange=save
+  window.addEventListener("openai:set_globals",ev=>{
+    const g=ev.detail?.globals
+    if(g&&"widgetState" in g)restore(g.widgetState)
+  })
+  restore(window.openai?.widgetState)
+  let last=0
+  new ResizeObserver(()=>{const w=svg.getBoundingClientRect().width;if(w!==last){last=w;draw()}}).observe(svg)
+})()
+</script>
